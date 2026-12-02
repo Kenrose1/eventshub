@@ -285,9 +285,16 @@
 .registration-blockers { margin-block: var(--space-3); }
 .registration-blockers ul { margin: var(--space-2) 0 0; padding-inline-start: 1.4em; }
 .registration-blockers a { text-decoration: underline; }
-.task-registration-option { margin-top: var(--space-2); }
-.task-registration-option label { display: flex; align-items: center; gap: var(--space-2); }
-.task-registration-option input { width: auto; margin: 0; accent-color: var(--accent); }
+.task-registration-option {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 11px 13px; cursor: pointer; user-select: none;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface-muted); color: var(--text); font-size: .84rem; font-weight: 600;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+.task-registration-option:has(input:checked) { border-color: var(--accent); background-color: var(--accent-soft); }
+.task-registration-option input { width: auto; flex: none; margin: 0; accent-color: var(--accent); }
+.task-registration-option + small { font-size: .72rem; color: var(--text-muted); }
 #eventReview > .badge { margin-bottom: var(--space-2); }
 .info-list { display: grid; gap: 0; }
 .info-list__row { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
@@ -397,6 +404,26 @@
 .stat-card { padding: 18px; border-radius: var(--radius-md); }
 .stat-card__label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); font-weight: 700; }
 .stat-card__value { font-size: 1.7rem; font-weight: 700; margin-top: 6px; letter-spacing: -0.04em; }
+
+/* ---------- Task form ---------- */
+.task-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; column-gap: 18px; align-items: start; }
+.task-form__grid .field { display: grid; gap: 7px; min-width: 0; }
+.task-form__grid .field--full { grid-column: 1 / -1; }
+.task-form__grid .field > label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); }
+.task-form__grid :is(input:not([type="checkbox"]), textarea) {
+  width: 100%; padding: 11px 13px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); background: var(--surface-muted); color: var(--text);
+  font: inherit; font-size: 0.84rem; transition: border-color var(--dur-fast);
+}
+.task-form__grid :is(input, textarea):focus { border-color: var(--accent); outline: none; }
+.task-form__grid textarea { min-height: 84px; resize: vertical; }
+.task-form { margin-bottom: var(--space-4); }
+.task-form .card__header { margin-bottom: var(--space-4); }
+.task-form .assignee-picker { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 12px; background: var(--surface-muted); }
+.task-form .assignee-picker > label { font-size: .74rem; }
+.task-form .assignee-picker > input { background: var(--surface); }
+.task-form__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--space-4); }
+.task-form__actions .btn { min-height: 38px; }
 
 .assignee-picker { display: grid; gap: 7px; min-width: 0; }
 .assignee-picker > label { color: var(--text-muted); font-size: .76rem; font-weight: 700; }

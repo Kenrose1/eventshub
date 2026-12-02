@@ -203,20 +203,26 @@
     var task = editingId ? store.getTask(editingId) : null;
     var fields = task || suggestedTask;
     return '' +
-      '<form class="card anim-item" id="taskForm" style="margin-bottom:18px;">' +
-        '<div class="card__header" style="margin-bottom:16px;"><h2 class="section-heading">' + (task ? 'Edit task' : 'Add a task') + '</h2>' +
+      '<form class="card anim-item task-form" id="taskForm" aria-labelledby="taskFormTitle">' +
+        '<div class="card__header"><div class="card__title-group">' +
+          '<span class="section-mini-title">' + (task ? 'Edit this responsibility' : 'New responsibility') + '</span>' +
+          '<h2 class="section-heading" id="taskFormTitle">' + (task ? 'Edit task' : 'Add a task') + '</h2>' +
+          '<p class="card__subtitle">Describe the work, assign it to your team, and set its deadline and budget.</p>' +
+        '</div>' +
           '<button type="button" class="btn btn--ghost btn--sm" data-action="task-form-cancel">Cancel</button></div>' +
-        '<div class="form-grid">' +
+        '<div class="form-grid task-form__grid">' +
           '<div class="field field--full"><label for="taskTitle">Task title</label><input id="taskTitle" name="title" required value="' + ui.escapeHtml(fields?.title || '') + '" placeholder="e.g. Confirm venue booking"></div>' +
           '<div class="field field--full"><label for="taskDesc">Description</label><textarea id="taskDesc" name="description" placeholder="What needs to be done?">' + ui.escapeHtml(fields?.description || '') + '</textarea></div>' +
           '<div class="field field--full">' + EP.components.assigneePicker.markup('task-assignees') + '</div>' +
           '<div class="field"><label for="taskDue">Deadline</label><input type="date" id="taskDue" name="dueDate" value="' + ui.escapeHtml(task ? task.dueDate : suggestedTask ? '' : event.date) + '"></div>' +
           '<div class="field"><label for="taskBudget">Allocated budget (₱)</label><input type="number" min="0" step="0.01" id="taskBudget" name="budget" value="' + ui.escapeHtml(task ? ((Number(task.budgetCents) || 0) / 100).toFixed((Number(task.budgetCents) || 0) % 100 ? 2 : 0) : '0') + '" inputmode="decimal" placeholder="0"></div>' +
-          '<div class="field field--full task-registration-option"><label><input type="checkbox" name="requiredForRegistration"' +
-            (task?.requiredForRegistration ? ' checked' : '') + ' aria-describedby="taskRegistrationHint"> Required before registration</label>' +
-            '<small id="taskRegistrationHint" class="muted">Complete this task before opening or reopening registration.</small></div>' +
+          '<div class="field field--full">' +
+            '<label class="task-registration-option"><input type="checkbox" name="requiredForRegistration"' +
+              (task?.requiredForRegistration ? ' checked' : '') + ' aria-describedby="taskRegistrationHint"> Required before registration</label>' +
+            '<small id="taskRegistrationHint" class="muted">Complete this task before opening or reopening registration.</small>' +
+          '</div>' +
         '</div>' +
-        '<div style="margin-top:16px; display:flex; gap:10px;"><button type="submit" class="btn btn--primary btn--sm">' + (task ? 'Save Changes' : 'Add Task') + '</button>' +
+        '<div class="task-form__actions"><button type="submit" class="btn btn--primary btn--sm">' + (task ? 'Save Changes' : 'Add Task') + '</button>' +
           '<button type="button" class="btn btn--secondary btn--sm" data-action="task-form-cancel">Cancel</button></div>' +
       '</form>';
   }
