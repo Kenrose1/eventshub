@@ -160,7 +160,11 @@ class Site extends BaseController
                 'submissions' => array_slice($submissions, 0, 4),
                 'pendingCount' => count($submissions),
                 'conflicts' => array_slice($conflicts, 0, 4),
+                'conflictCount' => count($conflicts),
                 'approved' => $approved,
+                'publishedCount' => count(array_filter($approved, static fn (array $event): bool =>
+                    $event['schedule_status'] === 'published')),
+                'thisWeekCount' => count($events),
             ];
         });
     }

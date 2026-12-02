@@ -29,6 +29,29 @@
   flex-wrap: wrap; margin-bottom: 10px;
 }
 .admin-section__heading .section-heading, .admin-agenda-event h3, .admin-section__heading p { margin: 0; }
+.admin-shell .page-title { font-size: clamp(1.9rem, 3vw, 2.35rem); margin-bottom: 8px; }
+.admin-shell .section-heading { font-size: 1.15rem; }
+.admin-dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.admin-metric { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius-md); transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
+.admin-metric:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.admin-metric .stat-card__value { margin-top: 0; font-size: 1.6rem; }
+.admin-metric__value--alert { color: var(--warning); }
+.admin-list-row__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.admin-conflict-row {
+  padding: 14px; margin: 10px 0; overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-inline-start: 3px solid var(--warning); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+}
+.admin-conflict-row + .admin-conflict-row { margin-top: 12px; }
+.admin-conflict-row__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-conflict-row__head svg { width: 16px; height: 16px; flex: none; color: var(--warning); }
+.admin-conflict-pair { margin: 8px 0; padding-inline-start: 20px; font-size: .84rem; }
+.admin-conflict-row .btn { margin-top: 6px; }
+.admin-empty { display: grid; justify-items: center; gap: 6px; padding: 22px 12px; text-align: center; color: var(--text-muted); }
+.admin-empty svg { width: 26px; height: 26px; color: var(--accent); }
+.admin-empty strong { color: var(--text); font-size: .92rem; }
+.admin-empty p { margin: 0; font-size: .8rem; }
 .admin-dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .admin-list-row, .admin-agenda-event {
   padding: 14px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere;
@@ -96,6 +119,7 @@
 }
 @media (max-width: 760px) {
   .admin-shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .admin-dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-sidebar { position: static; padding: 10px; }
   .admin-sidebar .section-mini-title { display: none; }
   .admin-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }

@@ -1,31 +1,72 @@
-<?php use App\Models\CampusSchedule; ?>
+<?php
+use App\Models\CampusSchedule;
+
+$submittedAge = static function (array $submission): string {
+    $minutes = (int) floor((time() - (new DateTimeImmutable($submission['submitted_at'], new DateTimeZone('UTC')))->getTimestamp()) / 60);
+    if ($minutes < 1) {
+        return 'just now';
+    }
+    if ($minutes < 60) {
+        return $minutes . 'm ago';
+    }
+    if ($minutes < 1440) {
+        return floor($minutes / 60) . 'h ago';
+    }
+    return floor($minutes / 1440) . 'd ago';
+};
+$whenLabel = static fn (array $record): string =>
+    (new DateTimeImmutable($record['date']))->format('D, M j') . ' · ' . CampusSchedule::timeLabel($record);
+?>
 <header class="page-header">
   <div>
     <span class="eyebrow">Campus administration</span>
     <h1 class="page-title">Dashboard</h1>
-    <p class="page-subtitle">Review proposed events and see what’s booked across campus.</p>
+    <p class="page-subtitle">Review campus activity and resolve scheduling issues.</p>
   </div>
 </header>
 
-<section class="card admin-section" aria-labelledby="adminPendingTitle">
+<div class="admin-dashboard-metrics">
+  <a class="card stat-card admin-metric" href="#adminPendingTitle">
+    <span class="stat-card__label">Pending review</span>
+    <span class="stat-card__value tabular-nums<?= $pendingCount ? ' admin-metric__value--alert' : '' ?>"><?= $pendingCount ?></span>
+  </a>
+  <a class="card stat-card admin-metric" href="#adminConflictsTitle">
+    <span class="stat-card__label">Venue conflicts</span>
+    <span class="stat-card__value tabular-nums<?= $conflictCount ? ' admin-metric__value--alert' : '' ?>"><?= $conflictCount ?></span>
+  </a>
+  <a class="card stat-card admin-metric" href="<?= esc(site_url('admin/calendar'), 'attr') ?>">
+    <span class="stat-card__label">This week’s events</span>
+    <span class="stat-card__value tabular-nums"><?= $thisWeekCount ?></span>
+  </a>
+  <a class="card stat-card admin-metric" href="#adminWeekTitle">
+    <span class="stat-card__label">Published this week</span>
+    <span class="stat-card__value tabular-nums"><?= $publishedCount ?></span>
+  </a>
+</div>
+
+<section class="card admin-section" id="adminPending" aria-labelledby="adminPendingTitle">
   <div class="admin-section__heading">
-    <div>
-      <h2 class="section-heading" id="adminPendingTitle">Needs your review</h2>
-      <p class="muted"><?= $pendingCount ?> upcoming <?= $pendingCount === 1 ? 'submission' : 'submissions' ?></p>
-    </div>
-    <a class="btn btn--secondary btn--sm" href="<?= esc(site_url('admin/reviews'), 'attr') ?>">Open review queue</a>
+    <h2 class="section-heading" id="adminPendingTitle">Needs your review</h2>
+    <a class="btn btn--secondary btn--sm" href="<?= esc(site_url('admin/reviews'), 'attr') ?>">View full queue</a>
   </div>
   <?php if (! $submissions): ?>
-    <p class="muted">You’re caught up. New submissions will appear here.</p>
+    <div class="admin-empty">
+      <i data-lucide="circle-check-big" aria-hidden="true"></i>
+      <strong>You’re all caught up</strong>
+      <p>New submissions will appear here.</p>
+    </div>
   <?php endif; ?>
   <?php foreach ($submissions as $submission): ?>
     <div class="admin-list-row">
       <div>
+        <div class="admin-list-row__badges">
+          <span class="badge badge--warning"><?= $submission['resubmitted'] ? 'Resubmitted' : 'Pending' ?></span>
+        </div>
         <strong><?= esc($submission['title']) ?></strong>
-        <div class="meta-text"><?= esc((new DateTimeImmutable($submission['date']))->format('M j, Y') . ' · ' . CampusSchedule::timeLabel($submission)) ?></div>
-        <div class="meta-text"><?= esc($submission['venue'] . ' · ' . $submission['organizer']) ?></div>
+        <div class="meta-text"><?= esc($whenLabel($submission) . ' · ' . $submission['venue']) ?></div>
+        <div class="meta-text">Organizer: <?= esc($submission['organizer']) ?> · submitted <?= esc($submittedAge($submission)) ?></div>
       </div>
-      <a class="btn btn--primary btn--sm" href="<?= esc(site_url('admin/reviews') . '#review-' . $submission['review_id'], 'attr') ?>" aria-label="<?= esc('Review event: ' . $submission['title'], 'attr') ?>">Review event</a>
+      <a class="btn btn--primary btn--sm" href="<?= esc(site_url('admin/reviews') . '#review-' . $submission['review_id'], 'attr') ?>" aria-label="<?= esc('Review submission: ' . $submission['title'], 'attr') ?>">Review submission</a>
     </div>
   <?php endforeach; ?>
 </section>
@@ -36,35 +77,44 @@
       <h2 class="section-heading" id="adminConflictsTitle">Upcoming venue conflicts</h2>
     </div>
     <?php if (! $conflicts): ?>
-      <p class="muted">No upcoming venue overlaps found.</p>
+      <div class="admin-empty">
+        <i data-lucide="circle-check-big" aria-hidden="true"></i>
+        <strong>No conflicts detected</strong>
+        <p>No upcoming venue overlaps found.</p>
+      </div>
     <?php endif; ?>
     <?php foreach ($conflicts as [$first, $second]): ?>
-      <div class="admin-list-row">
-        <div>
+      <div class="admin-conflict-row">
+        <div class="admin-conflict-row__head">
+          <i data-lucide="triangle-alert" aria-hidden="true"></i>
           <strong><?= esc($first['venue']) ?></strong>
-          <div class="meta-text"><?= esc((new DateTimeImmutable($first['date']))->format('M j, Y')) ?></div>
-          <ul class="admin-conflict-pair">
-            <li><?= esc($first['title'] . ' · ' . CampusSchedule::timeLabel($first)) ?></li>
-            <li><?= esc($second['title'] . ' · ' . CampusSchedule::timeLabel($second)) ?></li>
-          </ul>
-          <a class="admin-text-link" href="<?= esc(site_url('admin/calendar') . '?date=' . $first['date'] . '#admin-day', 'attr') ?>">See date on calendar</a>
+          <span class="meta-text">Two events overlap on <?= esc((new DateTimeImmutable($first['date']))->format('D, M j')) ?></span>
         </div>
+        <ul class="admin-conflict-pair">
+          <li><?= esc($first['title'] . ' · ' . CampusSchedule::timeLabel($first)) ?></li>
+          <li><?= esc($second['title'] . ' · ' . CampusSchedule::timeLabel($second)) ?></li>
+        </ul>
+        <a class="btn btn--secondary btn--sm" href="<?= esc(site_url('admin/calendar') . '?date=' . $first['date'] . '#admin-day', 'attr') ?>">Resolve conflict</a>
       </div>
     <?php endforeach; ?>
   </section>
 
   <section class="card admin-section" aria-labelledby="adminWeekTitle">
     <div class="admin-section__heading">
-      <h2 class="section-heading" id="adminWeekTitle">This week’s events ready to publish or already published</h2>
+      <h2 class="section-heading" id="adminWeekTitle">This week’s publishing status</h2>
     </div>
     <?php if (! $approved): ?>
-      <p class="muted">No events ready to publish or already published this week.</p>
+      <div class="admin-empty">
+        <i data-lucide="circle-check-big" aria-hidden="true"></i>
+        <strong>You’re all caught up</strong>
+        <p>No events require publishing attention this week.</p>
+      </div>
     <?php endif; ?>
     <?php foreach ($approved as $event): ?>
       <div class="admin-list-row">
         <div>
           <strong><?= esc($event['title']) ?></strong>
-          <div class="meta-text"><?= esc((new DateTimeImmutable($event['date']))->format('D, M j') . ' · ' . CampusSchedule::timeLabel($event)) ?></div>
+          <div class="meta-text"><?= esc($whenLabel($event)) ?></div>
           <div class="meta-text"><?= esc($event['venue']) ?></div>
         </div>
         <span class="badge<?= $event['schedule_status'] === 'published' ? '' : ' badge--success' ?>"><?= match ($event['schedule_status']) {
