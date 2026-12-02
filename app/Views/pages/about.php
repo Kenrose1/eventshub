@@ -78,18 +78,14 @@ $audience = [
     <div>
       <span class="eyebrow">Our team</span>
       <h2 class="section-heading" id="teamTitle">The people behind the work.</h2>
-      <p class="section-lead">This section is intentionally left as editable placeholders — no names or photographs are assumed.</p>
     </div>
   </div>
   <div class="team-grid">
-    <?php for ($i = 0; $i < 3; $i++) : ?>
-      <article class="card team-card anim-item">
-        <span class="team-card__avatar">??</span>
-        <span class="team-card__role">Placeholder</span>
-        <h3>Team member placeholder</h3>
-        <p>Team member name to be supplied by the organization.</p>
-      </article>
-    <?php endfor; ?>
+    <?php foreach (['team-left.jpg', 'team-center.jpg', 'team-right.jpg'] as $photo) : ?>
+      <div class="card team-card anim-item">
+        <img src="<?= esc(base_url('images/' . $photo), 'attr') ?>" alt="EventsHub team member portrait" loading="lazy" decoding="async">
+      </div>
+    <?php endforeach; ?>
   </div>
 </section>
 

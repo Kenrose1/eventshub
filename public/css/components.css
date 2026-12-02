@@ -658,11 +658,8 @@
 .audience-card h3 { font-size: 0.92rem; margin-bottom: 6px; }
 .audience-card p { margin: 0; font-size: 0.76rem; color: var(--text-muted); }
 .team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.team-card { padding: 22px; }
-.team-card__avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; margin-bottom: 14px; }
-.team-card__role { font-size: 0.72rem; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-.team-card h3 { font-size: 0.96rem; margin: 6px 0; }
-.team-card p { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+.team-card { padding: 0; overflow: hidden; }
+.team-card img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
 
 /* ============================================================
    Command palette & toasts

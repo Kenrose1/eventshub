@@ -25,7 +25,6 @@
   .hero-float--one { left: 4px; }
   .hero-float--two { right: 4px; }
   .chart-grid { grid-template-columns: 1fr; }
-  .team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .checker-layout { grid-template-columns: 1fr; }
   .account-page { grid-template-columns: 1fr; }
   .account-page__story { min-height: 0; gap: 28px; }
