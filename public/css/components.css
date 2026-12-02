@@ -660,6 +660,9 @@
 .team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .team-card { padding: 0; overflow: hidden; }
 .team-card img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.team-card__body { padding: 16px 18px 18px; }
+.team-card__name { font-size: 0.96rem; font-weight: 700; margin: 0 0 4px; }
+.team-card__role { font-size: 0.72rem; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 
 /* ============================================================
    Command palette & toasts

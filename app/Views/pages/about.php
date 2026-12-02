@@ -12,6 +12,11 @@ $audience = [
     ['icon' => 'calendar-check-2', 'title' => 'Event organizers', 'text' => 'Coordinate schedules, venues, requirements and budgets in one place.'],
     ['icon' => 'users-round', 'title' => 'Student participants', 'text' => 'See clear event details and know how to take part.'],
 ];
+$team = [
+    ['photo' => 'team-left.jpg', 'name' => 'Eli Jared Galarpe', 'role' => 'UI/UX Designer'],
+    ['photo' => 'team-center.jpg', 'name' => 'Kenneth E. Rosell', 'role' => 'Back-End Developer'],
+    ['photo' => 'team-right.jpg', 'name' => 'Hezron Asutilla', 'role' => 'Front-End Developer'],
+];
 ?>
 <section class="about-hero anim-item">
   <span class="eyebrow">About us</span>
@@ -78,12 +83,17 @@ $audience = [
     <div>
       <span class="eyebrow">Our team</span>
       <h2 class="section-heading" id="teamTitle">The people behind the work.</h2>
+      <p class="section-lead">A small team building a calmer way to run campus events.</p>
     </div>
   </div>
   <div class="team-grid">
-    <?php foreach (['team-left.jpg', 'team-center.jpg', 'team-right.jpg'] as $photo) : ?>
+    <?php foreach ($team as $member) : ?>
       <div class="card team-card anim-item">
-        <img src="<?= esc(base_url('images/' . $photo), 'attr') ?>" alt="EventsHub team member portrait" loading="lazy" decoding="async">
+        <img src="<?= esc(base_url('images/' . $member['photo']), 'attr') ?>" alt="Portrait of <?= esc($member['name'], 'attr') ?>, <?= esc($member['role'], 'attr') ?>" loading="lazy" decoding="async">
+        <div class="team-card__body">
+          <h3 class="team-card__name"><?= esc($member['name']) ?></h3>
+          <span class="team-card__role"><?= esc($member['role']) ?></span>
+        </div>
       </div>
     <?php endforeach; ?>
   </div>
