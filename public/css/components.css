@@ -473,9 +473,34 @@
 .task-plan-check { margin-bottom: 18px; }
 .task-plan-check__list { display: grid; gap: 12px; list-style: none; padding: 0; margin: 12px 0 0; }
 .task-plan-check__item { border-top: 1px solid var(--border); padding-top: 12px; }
+.task-plan-check__item.is-dismissed { opacity: .6; }
 .task-plan-check__item h3 { font-size: 1rem; margin: 4px 0; }
 .task-plan-check__item p { margin: 4px 0; }
 .task-plan-check__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.task-plan-check__readiness { display: grid; gap: 8px; margin: 14px 0 0; }
+.task-plan-check__meter { display: flex; align-items: center; gap: 12px; }
+.task-plan-check__meter .progress-track { flex: 1; }
+.task-plan-check__counts { margin: 0; color: var(--text-muted); font-size: .78rem; }
+.task-plan-check__stale {
+  margin: 10px 0 0; padding: 8px 12px; font-size: .78rem; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+.task-plan-check__section-title {
+  font-size: .72rem; text-transform: uppercase; letter-spacing: .12em;
+  color: var(--text-muted); font-weight: 700; margin: 18px 0 2px;
+}
+.task-plan-check__issue { display: flex; align-items: start; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+.task-plan-check__issue p { margin: 2px 0 0; font-size: .8rem; color: var(--text-muted); }
+.task-plan-check__issue.is-blocking > div > strong { color: var(--warning); }
+.task-plan-check__issue-label {
+  display: inline-block; padding: 2px 9px; border: 1px solid var(--border-strong); border-radius: 999px;
+  color: var(--text-muted); font-size: .68rem; font-weight: 700;
+}
+.task-plan-check__dismiss-toggle {
+  margin: 14px 0 0; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--text); text-decoration: underline; text-underline-offset: 3px; font-size: .8rem;
+}
 .task-card { padding: 18px 20px; display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; }
 .task-card__check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); background: transparent; cursor: pointer; display: grid; place-items: center; color: #fff; margin-top: 2px; }
 .task-card__check.is-done { background: var(--accent); border-color: var(--accent); }

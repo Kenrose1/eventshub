@@ -154,32 +154,106 @@
       '</div>';
   }
 
+  var QUALITY_LABELS = {
+    unassigned: 'No assignee yet',
+    no_deadline: 'No deadline set',
+    late_deadline: 'Due after the event date',
+    no_details: 'No description or instructions'
+  };
+
   function planReviewHtml(review) {
     var busy = review.checking || review.saving;
     var result = review.result;
+    var checks = result?.checks || null;
     var message = 'Compare listed requirements with existing tasks. You decide what to add.';
     if (review.checking) message = 'Checking listed requirements against this event’s tasks…';
     else if (review.error) message = review.error;
+    else if (result?.assistantUnavailable) message = 'AI suggestions are unavailable right now, but the checks below are current.';
     else if (result?.noRequirementsToReview) message = 'No listed requirements are left to review.';
     else if (result?.suggestions.length) message = 'Review these possible gaps before adding anything.';
     else if (result) message = review.resolved ? 'You’ve reviewed all of these suggestions. You can check the plan again.' : 'No missing tasks were suggested for the listed requirements.';
 
-    var cards = (result?.suggestions || []).map(function (item) {
-      var actionsDisabled = busy || formOpen ? ' disabled' : '';
-      return '<li class="task-plan-check__item">' +
-        '<p class="section-mini-title">Requirement: ' + ui.escapeHtml(item.requirementName) + '</p>' +
-        '<h3>' + ui.escapeHtml(item.title) + '</h3><p>' + ui.escapeHtml(item.reason) + '</p>' +
-        (item.existingTaskId ? '<p>Does <strong>' + ui.escapeHtml(item.existingTaskTitle) + '</strong> already cover this work?</p>' : '') +
-        '<div class="task-plan-check__actions">' +
-          (item.existingTaskId ? '<button type="button" class="btn btn--secondary btn--sm" data-plan-covered="' + ui.escapeHtml(item.requirementId) + '"' + actionsDisabled + '>Already covered</button>' : '') +
-          '<button type="button" class="btn btn--primary btn--sm" data-plan-add="' + ui.escapeHtml(item.requirementId) + '"' + actionsDisabled + '>Add task</button>' +
-        '</div></li>';
-    }).join('');
+    var sections = '';
+    if (checks && checks.state === 'empty') {
+      sections = '<p class="muted">Add requirements and tasks to this event, then check the plan.</p>';
+    } else if (checks) {
+      var stateInfo = {
+        ready: ['Ready', 'badge--success'],
+        needs_attention: ['Needs attention', 'badge--warning'],
+        blocked: ['Blocked', 'badge--warning']
+      }[checks.state] || ['Needs attention', 'badge--warning'];
+      var issueCount = checks.blocking.length + checks.quality.length + (checks.budget ? 1 : 0);
+      sections +=
+        '<div class="task-plan-check__readiness">' +
+          '<div class="task-plan-check__meter">' +
+            '<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + checks.readiness + '" aria-label="Plan readiness">' +
+              '<div class="progress-fill' + (checks.state === 'blocked' ? ' is-over' : '') + '" style="width:' + checks.readiness + '%"></div>' +
+            '</div>' +
+            '<span class="badge ' + stateInfo[1] + '">' + stateInfo[0] + '</span>' +
+          '</div>' +
+          '<p class="task-plan-check__counts">' + checks.taskCount + (checks.taskCount === 1 ? ' task' : ' tasks') + ' · ' +
+            checks.requirementCount + (checks.requirementCount === 1 ? ' requirement' : ' requirements') + ' · ' +
+            (issueCount ? issueCount + (issueCount === 1 ? ' issue found' : ' issues found') : 'no issues found') + '</p>' +
+        '</div>';
+      if (review.stale) {
+        sections += '<p class="task-plan-check__stale" role="status">Plan changed since this check. Check again for updated results.</p>';
+      }
+      if (checks.blocking.length) {
+        sections += '<h3 class="task-plan-check__section-title">Blocking issues</h3>' +
+          '<p class="muted">Registration cannot open until these required tasks are complete.</p>' +
+          '<ul class="task-plan-check__list">' + checks.blocking.map(function (item) {
+            return '<li class="task-plan-check__issue is-blocking">' +
+              '<div><strong>' + ui.escapeHtml(item.title) + '</strong><p>Marked Required before registration and still incomplete.</p></div>' +
+              '<a class="btn btn--secondary btn--sm" href="#task-' + ui.escapeHtml(item.taskId) + '">View task</a></li>';
+          }).join('') + '</ul>';
+      }
+      if (checks.quality.length) {
+        sections += '<h3 class="task-plan-check__section-title">Task quality</h3>' +
+          '<ul class="task-plan-check__list">' + checks.quality.map(function (item) {
+            return '<li class="task-plan-check__issue">' +
+              '<span class="task-plan-check__issue-label">' + (QUALITY_LABELS[item.kind] || 'Needs attention') + '</span>' +
+              '<div><strong>' + ui.escapeHtml(item.title) + '</strong></div>' +
+              '<button type="button" class="btn btn--secondary btn--sm" data-edit-task="' + ui.escapeHtml(item.taskId) + '">Edit task</button></li>';
+          }).join('') + '</ul>';
+      }
+      if (checks.budget) {
+        sections += '<h3 class="task-plan-check__section-title">Budget</h3>' +
+          '<ul class="task-plan-check__list"><li class="task-plan-check__issue is-blocking">' +
+          '<div><strong>Task allocations exceed the event budget by ' + ui.escapeHtml(store.formatCurrency(checks.budget.overByCents)) + '.</strong></div></li></ul>';
+      }
+    }
+
+    var suggestions = result?.suggestions || [];
+    var dismissedCount = suggestions.filter(function (item) { return review.dismissed[item.requirementId]; }).length;
+    var visible = suggestions.filter(function (item) { return review.showDismissed || !review.dismissed[item.requirementId]; });
+    if (visible.length) {
+      var cards = visible.map(function (item) {
+        var actionsDisabled = busy || formOpen ? ' disabled' : '';
+        var dismissed = review.dismissed[item.requirementId];
+        return '<li class="task-plan-check__item' + (dismissed ? ' is-dismissed' : '') + '">' +
+          '<p class="section-mini-title">Requirement: ' + ui.escapeHtml(item.requirementName) + '</p>' +
+          '<h3>' + ui.escapeHtml(item.title) + '</h3><p>' + ui.escapeHtml(item.reason) + '</p>' +
+          (item.existingTaskId ? '<p>Does <strong>' + ui.escapeHtml(item.existingTaskTitle) + '</strong> already cover this work?</p>' : '') +
+          '<div class="task-plan-check__actions">' +
+            (item.existingTaskId ? '<button type="button" class="btn btn--secondary btn--sm" data-plan-covered="' + ui.escapeHtml(item.requirementId) + '"' + actionsDisabled + '>Already covered</button>' : '') +
+            '<button type="button" class="btn btn--primary btn--sm" data-plan-add="' + ui.escapeHtml(item.requirementId) + '"' + actionsDisabled + '>Add task</button>' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-plan-' + (dismissed ? 'restore' : 'dismiss') + '="' + ui.escapeHtml(item.requirementId) + '"' + actionsDisabled + '>' + (dismissed ? 'Restore' : 'Dismiss') + '</button>' +
+          '</div></li>';
+      }).join('');
+      sections += '<h3 class="task-plan-check__section-title">Suggested additions</h3>' +
+        '<p class="muted">AI suggestions — verify them before acting. You decide what to add.</p>' +
+        '<ul class="task-plan-check__list">' + cards + '</ul>';
+    }
+    if (dismissedCount) {
+      sections += '<button type="button" class="task-plan-check__dismiss-toggle" data-plan-show-dismissed="' + !review.showDismissed + '">' +
+        (review.showDismissed ? 'Hide dismissed suggestions' : 'Show dismissed (' + dismissedCount + ')') + '</button>';
+    }
+
     return '<section class="card task-plan-check" aria-labelledby="taskPlanCheckHeading">' +
       '<div class="card__header"><h2 class="section-heading" id="taskPlanCheckHeading">Plan check</h2>' +
-      '<button type="button" class="btn btn--secondary btn--sm" data-action="task-plan-check"' + (busy || formOpen ? ' disabled' : '') + '>' + ui.icon('sparkles') + ' Check my plan</button></div>' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-action="task-plan-check"' + (busy || formOpen ? ' disabled' : '') + '>' + ui.icon('sparkles') + ' ' + (result ? 'Check again' : 'Check my plan') + '</button></div>' +
       '<p class="meta-text" role="status" tabindex="-1">' + ui.escapeHtml(message) + '</p>' +
-      (cards ? '<ul class="task-plan-check__list">' + cards + '</ul>' : '') +
+      sections +
       '</section>';
   }
 
@@ -263,7 +337,8 @@
 
   function render(event) {
     if (planReview?.eventId !== event.id) {
-      planReview = { eventId: event.id, result: null, error: '', checking: false, saving: false, resolved: false };
+      planReview = { eventId: event.id, result: null, error: '', checking: false, saving: false, resolved: false,
+      dismissed: {}, showDismissed: false, stale: false };
     }
     var visibleTasks = filtered(event);
     return '' +
@@ -348,6 +423,25 @@
           return;
         }
       }
+      var dismiss = e.target.closest('[data-plan-dismiss]');
+      if (dismiss && planReview.result) {
+        planReview.dismissed[dismiss.dataset.planDismiss] = true;
+        planReview.showDismissed = false;
+        paintPlanReview();
+        return;
+      }
+      var restore = e.target.closest('[data-plan-restore]');
+      if (restore && planReview.result) {
+        delete planReview.dismissed[restore.dataset.planRestore];
+        paintPlanReview();
+        return;
+      }
+      var showDismissed = e.target.closest('[data-plan-show-dismissed]');
+      if (showDismissed && planReview.result) {
+        planReview.showDismissed = showDismissed.dataset.planShowDismissed === 'true';
+        paintPlanReview();
+        return;
+      }
       var planAction = e.target.closest('[data-plan-add], [data-plan-covered]');
       if (planAction && canManageStatus(event) && !formOpen && !planReview.saving) {
         var requirementId = planAction.dataset.planAdd || planAction.dataset.planCovered;
@@ -383,6 +477,8 @@
         try {
           var t = await store.toggleTaskStatus(taskToToggle.id);
           ui.toast('Task marked ' + t.status.toLowerCase(), null, 'task-status');
+          planReview.stale = true;
+          paintPlanReview();
         } catch (error) { ui.toast(error.message, 'warning'); }
         return;
       }
@@ -395,6 +491,8 @@
           try {
             await store.deleteTask(task.id);
             ui.toast('Task deleted');
+            planReview.stale = true;
+            paintPlanReview();
           } catch (error) { ui.toast(error.message, 'warning'); }
         }
       }
@@ -450,6 +548,7 @@
       editingId = null;
       formOpen = false;
       suggestedTask = null;
+      planReview.stale = true;
       refresh();
     });
   }

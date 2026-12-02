@@ -69,7 +69,7 @@ class EventWorkspace
     {
         $db = db_connect();
         $event = $db->table('events')
-            ->select('title, category, date, end_time, archived_at, auto_archive_exempt')
+            ->select('title, category, date, end_time, archived_at, auto_archive_exempt, budget_cents')
             ->where(['id' => $eventId, 'organizer_id' => $userId, 'removed_at' => null])->get()->getRowArray();
         if ($event === null) {
             return null;
@@ -84,17 +84,76 @@ class EventWorkspace
             ->join('event_plan_coverage c', 'c.requirement_id=r.id', 'left')
             ->where('r.event_id', $eventId)->where('c.requirement_id', null)
             ->orderBy('r.done')->orderBy('r.id')->limit(self::PLAN_CHECK_LIMIT + 1)->get()->getResultArray();
-        $tasks = $requirements === [] ? [] : $db->table('event_tasks')
-            ->select('id, requirement_id, title, status')
-            ->select('LEFT(description, 500) AS description, LEFT(instructions, 500) AS instructions', false)
-            ->where('event_id', $eventId)->orderBy('id')->limit(self::PLAN_CHECK_LIMIT + 1)->get()->getResultArray();
+        $tasks = $db->table('event_tasks t')
+            ->select('t.id, t.requirement_id, t.title, t.status, t.due_date, t.budget_cents, t.required_for_registration')
+            ->select('LEFT(t.description, 500) AS description, LEFT(t.instructions, 500) AS instructions', false)
+            ->select('EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id) AS assigned', false)
+            ->where('t.event_id', $eventId)->orderBy('t.id')->limit(self::PLAN_CHECK_LIMIT + 1)->get()->getResultArray();
         if (count($tasks) > self::PLAN_CHECK_LIMIT || count($requirements) > self::PLAN_CHECK_LIMIT) {
             throw new \DomainException('This plan is too large for an AI check. Review its requirements and tasks manually.', 422);
         }
         return [
-            'event' => ['title' => $event['title'], 'category' => $event['category'], 'date' => $event['date']],
+            'event' => ['title' => $event['title'], 'category' => $event['category'], 'date' => $event['date'],
+                'budgetCents' => (int) $event['budget_cents']],
             'requirements' => $requirements,
             'tasks' => $tasks,
+        ];
+    }
+
+    /**
+     * Deterministic plan issues computed from the same records the AI review reads.
+     * Facts only — no guessing. The AI only suggests possibly missing coverage.
+     */
+    public static function planChecks(array $planning, int $suggestionCount = 0): array
+    {
+        $eventDate = (string) $planning['event']['date'];
+        $blocking = [];
+        $quality = [];
+        $allocated = 0;
+        foreach ($planning['tasks'] as $task) {
+            $id = (string) $task['id'];
+            $done = $task['status'] === 'Completed';
+            $allocated += max(0, (int) ($task['budget_cents'] ?? 0));
+            if ($done) {
+                continue;
+            }
+            if ((bool) $task['required_for_registration']) {
+                $blocking[] = ['taskId' => $id, 'title' => $task['title']];
+            }
+            if (! (bool) $task['assigned']) {
+                $quality[] = ['taskId' => $id, 'title' => $task['title'], 'kind' => 'unassigned'];
+            }
+            if ($task['due_date'] === null) {
+                $quality[] = ['taskId' => $id, 'title' => $task['title'], 'kind' => 'no_deadline'];
+            } elseif ($task['due_date'] > $eventDate) {
+                $quality[] = ['taskId' => $id, 'title' => $task['title'], 'kind' => 'late_deadline'];
+            }
+            if (trim((string) $task['description']) === '' && trim((string) $task['instructions']) === '') {
+                $quality[] = ['taskId' => $id, 'title' => $task['title'], 'kind' => 'no_details'];
+            }
+        }
+        $budget = null;
+        $total = (int) ($planning['event']['budgetCents'] ?? 0);
+        if ($allocated > $total) {
+            $budget = ['totalCents' => $total, 'allocatedCents' => $allocated, 'overByCents' => $allocated - $total];
+        }
+        $tasksCount = count($planning['tasks']);
+        $requirementsCount = count($planning['requirements']);
+        $penalty = min(100, 10 * count($blocking) + 4 * count($quality) + ($budget === null ? 0 : 10) + 5 * $suggestionCount);
+        $state = $blocking !== [] ? 'blocked'
+            : ($penalty > 0 ? 'needs_attention' : 'ready');
+        if ($tasksCount === 0 && $requirementsCount === 0) {
+            $state = 'empty';
+        }
+
+        return [
+            'state' => $state,
+            'readiness' => max(0, 100 - $penalty),
+            'taskCount' => $tasksCount,
+            'requirementCount' => $requirementsCount,
+            'blocking' => $blocking,
+            'quality' => $quality,
+            'budget' => $budget,
         ];
     }
 

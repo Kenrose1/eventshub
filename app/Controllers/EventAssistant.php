@@ -144,17 +144,21 @@ class EventAssistant extends BaseController
                 return $this->reply(['error' => 'Only the event organizer can check this plan.'], 404);
             }
             if ($planning['requirements'] === []) {
-                return $this->reply(['suggestions' => [], 'noRequirementsToReview' => true]);
+                return $this->reply(['suggestions' => [], 'noRequirementsToReview' => true,
+                    'checks' => EventWorkspace::planChecks($planning)]);
             }
             if (! EventPlanningAssistant::isConfigured()) {
-                return $this->reply(['error' => 'AI plan checks are not configured. You can still add tasks manually.'], 503);
+                return $this->reply(['suggestions' => [], 'assistantUnavailable' => true,
+                    'checks' => EventWorkspace::planChecks($planning)]);
             }
             if ($limited = $this->checkLimit($userId)) {
                 return $limited;
             }
 
             $session->close();
-            return $this->reply(['suggestions' => (new EventPlanningAssistant())->checkPlan($planning)]);
+            $suggestions = (new EventPlanningAssistant())->checkPlan($planning);
+            return $this->reply(['suggestions' => $suggestions,
+                'checks' => EventWorkspace::planChecks($planning, count($suggestions))]);
         } catch (\DomainException $error) {
             return $this->reply(['error' => $error->getMessage()], $error->getCode());
         } catch (Throwable) {
