@@ -42,7 +42,10 @@ foreach (['home', 'events', 'calendar', 'about-us', 'account'] as $route) {
             'maxQuestionLength' => \App\Libraries\EventPlanningAssistant::MAX_QUESTION_LENGTH,
             'historyTurns' => \App\Libraries\EventPlanningAssistant::HISTORY_TURNS,
             'historyReplyLength' => \App\Libraries\EventPlanningAssistant::HISTORY_REPLY_LENGTH,
-            'url' => parse_url(site_url('assistant'), PHP_URL_PATH),
+            'url' => parse_url(site_url(isset($adminSection) ? 'admin/assistant' : 'assistant'), PHP_URL_PATH),
+            'admin' => $adminSection ?? null,
+            'analytics' => ($adminSection ?? null) === 'analytics' && $rangeError === null
+                ? ['from' => $from, 'through' => $through] : null,
             'tokenUrl' => parse_url(site_url('workspace/token'), PHP_URL_PATH),
             'siteTopics' => \App\Libraries\EventPlanningAssistant::SITE_TOPICS,
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;

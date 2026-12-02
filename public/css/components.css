@@ -568,6 +568,8 @@
 }
 .ai-panel__foot { display: grid; gap: 7px; border-top: 1px solid var(--border); }
 .ai-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.ai-voice-language { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; }
+.ai-voice-language select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px; }
 .ai-quick-toggle { justify-self: start; border-color: transparent; background: transparent; min-height: 30px; padding: 3px 6px; }
 .ai-quick-toggle:disabled { opacity: .55; cursor: default; }
 .ai-form__row { display: flex; align-items: flex-end; gap: 8px; }

@@ -14,17 +14,24 @@ class RemovedEventHistory
     {
     }
 
-    public function page(int $page, int $perPage = 25): array
+    public function page(int $page, int $perPage = 25, string $search = '', ?array $removedBetween = null): array
     {
-        $total = $this->db->table('events')->where('removed_at IS NOT NULL', null, false)->countAllResults();
+        $query = $this->db->table('events e')->join('users u', 'u.id=e.organizer_id')
+            ->where('e.removed_at IS NOT NULL', null, false);
+        if ($search !== '') {
+            $query->groupStart()->like('e.title', $search)->orLike('e.venue', $search)
+                ->orLike('u.name', $search)->groupEnd();
+        }
+        if ($removedBetween !== null) {
+            $query->where('e.removed_at >=', $removedBetween['from'])->where('e.removed_at <=', $removedBetween['through']);
+        }
+        $total = (clone $query)->countAllResults();
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min(max(1, $page), $pages);
-        $events = $this->db->table('events e')
+        $events = $query
             ->select('e.id, e.title, e.date, e.venue, e.removed_at, u.name AS organizer')
             ->select('COUNT(r.id) AS registrations, COUNT(r.checked_in_at) AS check_ins', false)
-            ->join('users u', 'u.id=e.organizer_id')
             ->join('event_registrations r', 'r.event_id=e.id', 'left')
-            ->where('e.removed_at IS NOT NULL', null, false)
             ->groupBy(['e.id', 'e.title', 'e.date', 'e.venue', 'e.removed_at', 'u.name'])
             ->orderBy('e.removed_at', 'DESC')->orderBy('e.id', 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();

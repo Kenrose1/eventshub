@@ -7,11 +7,64 @@ use App\Models\EventAssistantLimit;
 use App\Models\EventReview;
 use App\Models\EventWorkspace;
 use App\Models\UserModel;
+use DateTimeImmutable;
+use DateTimeZone;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 
 class EventAssistant extends BaseController
 {
+    public function askAdmin(): ResponseInterface
+    {
+        $session = session();
+        if (empty((new UserModel())->sessionProfile()['isAdmin'])) {
+            return $this->reply(['error' => 'Campus Admin access is required.'], 403);
+        }
+        $body = $this->request->getBody() ?? '';
+        $data = strlen($body) <= 65536 ? json_decode($body, true) : null;
+        $question = is_string($data['question'] ?? null) ? trim($data['question']) : '';
+        $limit = EventPlanningAssistant::MAX_QUESTION_LENGTH;
+        if ($question === '' || mb_strlen($question) > $limit) {
+            return $this->reply(['error' => "Enter a question of up to {$limit} characters."], 422);
+        }
+        $history = $data['history'] ?? [];
+        if (! $this->validHistory($history)) {
+            return $this->reply(['error' => 'Invalid chat history. Reload to start a new chat.'], 422);
+        }
+        if (! EventPlanningAssistant::isConfigured()) {
+            return $this->reply(['error' => 'The Campus Admin assistant is not configured.'], 503);
+        }
+        try {
+            $userId = (int) $session->get('accountId');
+            if ($limited = $this->checkLimit($userId)) {
+                return $limited;
+            }
+            $session->close();
+            $now = new DateTimeImmutable('now', new DateTimeZone(config('App')->appTimezone));
+            return $this->reply((new EventPlanningAssistant())->answerAdmin(
+                $question, $history, $userId, $now, $data['analytics'] ?? null
+            ));
+        } catch (Throwable) {
+            log_message('error', 'EventsHub could not answer a Campus Admin assistant question.');
+            return $this->reply(['error' => 'The Campus Admin assistant is unavailable. Please try again.'], 503);
+        }
+    }
+
+    private function validHistory(mixed $history): bool
+    {
+        if (! is_array($history) || ! array_is_list($history) || count($history) > EventPlanningAssistant::HISTORY_TURNS) {
+            return false;
+        }
+        foreach ($history as $turn) {
+            if (! is_array($turn) || count($turn) !== 2 || ! is_string($turn['question'] ?? null)
+                || ! is_string($turn['reply'] ?? null) || mb_strlen($turn['question']) > EventPlanningAssistant::MAX_QUESTION_LENGTH
+                || mb_strlen($turn['reply']) > EventPlanningAssistant::HISTORY_REPLY_LENGTH) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public function ask(?string $eventId = null): ResponseInterface
     {
         $session = session();
@@ -29,15 +82,8 @@ class EventAssistant extends BaseController
             return $this->reply(['error' => "Enter a question of up to {$limit} characters."], 422);
         }
         $history = $data['history'] ?? [];
-        if (! is_array($history) || ! array_is_list($history) || count($history) > EventPlanningAssistant::HISTORY_TURNS) {
+        if (! $this->validHistory($history)) {
             return $this->reply(['error' => 'Invalid chat history. Reload to start a new chat.'], 422);
-        }
-        foreach ($history as $turn) {
-            if (! is_array($turn) || count($turn) !== 2 || ! is_string($turn['question'] ?? null)
-                || ! is_string($turn['reply'] ?? null) || mb_strlen($turn['question']) > $limit
-                || mb_strlen($turn['reply']) > EventPlanningAssistant::HISTORY_REPLY_LENGTH) {
-                return $this->reply(['error' => 'Invalid chat history. Reload to start a new chat.'], 422);
-            }
         }
 
         $answers = [];

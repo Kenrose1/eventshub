@@ -25,6 +25,7 @@ $routes->post('workspace/(:num)/assistant', 'EventAssistant::ask/$1', ['filter' 
 $routes->post('workspace/(:num)/plan-check', 'EventAssistant::checkPlan/$1', ['filter' => 'csrf']);
 $routes->post('workspace/(:num)/(:segment)', 'Events::change/$1/$2', ['filter' => 'csrf']);
 $routes->get('admin', 'Site::adminDashboard');
+$routes->post('admin/assistant', 'EventAssistant::askAdmin', ['filter' => 'csrf']);
 $routes->get('admin/reviews', 'Site::adminReviews');
 $routes->get('admin/reviews/queue', 'Site::adminReviewQueue');
 $routes->post('admin/reviews/(:num)/summary', 'EventAssistant::reviewSummary/$1', ['filter' => 'csrf']);
