@@ -46,6 +46,11 @@ $routes->group('account', ['filter' => 'csrf'], static function (RouteCollection
     $routes->post('resend-code', 'Account::resendCode');
     $routes->post('cancel-verification', 'Account::cancelVerification');
     $routes->post('password', 'Account::password');
+    $routes->post('password-reset/request', 'Account::passwordReset/request');
+    $routes->post('password-reset/resend', 'Account::passwordReset/resend');
+    $routes->post('password-reset/verify', 'Account::passwordReset/verify');
+    $routes->post('password-reset/complete', 'Account::passwordReset/complete');
+    $routes->post('password-reset/cancel', 'Account::passwordReset/cancel');
     $routes->post('logout', 'Account::logout');
 });
 $routes->set404Override('App\Controllers\Site::notFound');

@@ -30,6 +30,7 @@
       <form id="accountLoginForm" method="post" class="account-form">
         <label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required placeholder="Enter your password"></label>
+        <p class="account-card__switch"><button type="button" data-account-mode="reset">Forgot password?</button></p>
         <p class="account-form__error" id="accountLoginError" role="alert" hidden></p>
         <button class="btn btn--primary account-form__submit" type="submit">Sign in <i data-lucide="arrow-right"></i></button>
         <p class="request-progress" role="status"></p>
@@ -44,6 +45,22 @@
         <p class="request-progress" role="status"></p>
       </form>
 
+      <form id="accountResetRequestForm" method="post" class="account-form" hidden>
+        <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label>
+        <p class="account-form__error" role="alert" hidden></p>
+        <button class="btn btn--primary account-form__submit" type="submit">Send reset code</button>
+        <p class="request-progress" role="status"></p>
+      </form>
+
+      <form id="accountResetPasswordForm" method="post" class="account-form" hidden>
+        <label>New password<input type="password" name="newPassword" autocomplete="new-password" minlength="8" required></label>
+        <label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required></label>
+        <p class="account-form__error" role="alert" hidden></p>
+        <button class="btn btn--primary account-form__submit" type="submit">Save new password</button>
+        <p class="request-progress" role="status"></p>
+      </form>
+
+      <p id="accountResetNotice" class="muted" role="status" hidden></p>
       <p class="account-card__switch" id="accountModeSwitch">New to EventsHub? <button type="button" data-account-mode="signup">Create an account</button></p>
     </section>
 
@@ -51,6 +68,7 @@
       <div class="account-card__heading">
         <h2 id="verificationTitle">Verify your email</h2>
         <p id="verificationInstructions">Enter the 4-digit code sent to <strong id="verificationEmail"></strong>.</p>
+        <p id="resetCodeInstructions" hidden>If this email is linked to a verified account, we’ve sent a 4-digit code. Enter it below.</p>
       </div>
       <form id="accountVerificationForm" class="account-form" method="post">
         <div class="account-code">

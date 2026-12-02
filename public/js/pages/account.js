@@ -14,6 +14,9 @@
     var signupForm = root.querySelector('#accountSignUpForm');
     var profileForm = root.querySelector('#accountProfileForm');
     var passwordForm = root.querySelector('#accountPasswordForm');
+    var resetRequestForm = root.querySelector('#accountResetRequestForm');
+    var resetPasswordForm = root.querySelector('#accountResetPasswordForm');
+    var resetNotice = root.querySelector('#accountResetNotice');
     var authCard = root.querySelector('#accountAuthCard');
     var profileCard = root.querySelector('#accountProfileCard');
     var profileAvatar = root.querySelector('#accountProfileAvatar');
@@ -24,6 +27,9 @@
     var verificationCard = root.querySelector('#accountVerificationCard');
     var verificationForm = root.querySelector('#accountVerificationForm');
     var verificationEmail = root.querySelector('#verificationEmail');
+    var verificationTitle = root.querySelector('#verificationTitle');
+    var verificationInstructions = root.querySelector('#verificationInstructions');
+    var resetCodeInstructions = root.querySelector('#resetCodeInstructions');
     var verificationError = root.querySelector('#verificationError');
     var verificationExpiry = root.querySelector('#verificationExpiry');
     var resend = root.querySelector('#verificationResend');
@@ -46,12 +52,22 @@
 
     function showMode(mode) {
       var signup = mode === 'signup';
-      loginForm.hidden = signup;
+      var requestingReset = mode === 'reset';
+      var changingPassword = mode === 'new-password';
+      loginForm.hidden = mode !== 'login';
       signupForm.hidden = !signup;
-      modeLabel.textContent = signup ? 'Get started' : 'Welcome back';
-      title.textContent = signup ? 'Create your account' : 'Sign in';
-      subtitle.textContent = signup ? 'Create your EventsHub account.' : 'Use your EventsHub account to continue.';
-      switchLine.innerHTML = signup
+      resetRequestForm.hidden = !requestingReset;
+      resetPasswordForm.hidden = !changingPassword;
+      resetNotice.hidden = true;
+      modeLabel.textContent = requestingReset || changingPassword ? 'Account recovery' : signup ? 'Get started' : 'Welcome back';
+      title.textContent = requestingReset ? 'Forgot your password?' : changingPassword ? 'Choose a new password' :
+        signup ? 'Create your account' : 'Sign in';
+      subtitle.textContent = requestingReset ? 'Enter your account email to request a reset code.' :
+        changingPassword ? 'Use a password between 8 and 128 characters.' :
+        signup ? 'Create your EventsHub account.' : 'Use your EventsHub account to continue.';
+      switchLine.innerHTML = requestingReset || changingPassword
+        ? '<button type="button" data-account-mode="login">Back to sign in</button>'
+        : signup
         ? 'Already have an account? <button type="button" data-account-mode="login">Sign in</button>'
         : 'New to EventsHub? <button type="button" data-account-mode="signup">Create an account</button>';
       root.querySelectorAll('.account-form__error').forEach(function (error) { error.hidden = true; error.textContent = ''; });
@@ -135,6 +151,11 @@
     }
 
     function showVerification(result) {
+      var resetting = result.verification.purpose === 'reset';
+      verificationTitle.textContent = resetting ? 'Enter your reset code' : 'Verify your email';
+      verificationInstructions.hidden = resetting;
+      resetCodeInstructions.hidden = !resetting;
+      code.setAttribute('aria-describedby', (resetting ? 'resetCodeInstructions' : 'verificationInstructions') + ' verificationExpiry');
       authCard.hidden = true;
       profileCard.hidden = true;
       verificationCard.hidden = false;
@@ -144,6 +165,13 @@
       code.focus();
       renderCode();
       if (timer === null) timer = global.setInterval(updateVerificationControls, 500);
+    }
+
+    function showNewPassword(reset) {
+      closeVerification();
+      challenge = reset;
+      showMode('new-password');
+      resetPasswordForm.elements.newPassword.focus();
     }
 
     function closeVerification() {
@@ -212,8 +240,14 @@
       if (verify.disabled) return;
       busy = true;
       updateVerificationControls();
-      var result = await account.verifyEmail(challenge.id, code.value);
+      var resetting = purpose === 'reset';
+      var result = resetting ? await account.passwordReset('verify', { id: challenge.id, code: code.value }) :
+        await account.verifyEmail(challenge.id, code.value);
       busy = false;
+      if (resetting && result.reset?.verified) {
+        showNewPassword(result.reset);
+        return;
+      }
       if (result.ok) {
         if (purpose === 'profile') {
           closeVerification();
@@ -224,6 +258,7 @@
         return;
       }
       if ('verification' in result) setChallenge(result.verification);
+      if ('reset' in result) setChallenge(result.reset);
       showError(verificationError, result.error);
       updateVerificationControls();
       code.focus();
@@ -240,18 +275,20 @@
       progress.textContent = sendingCode;
       var result;
       try {
-        result = await account.resendCode(challenge.id);
+        result = purpose === 'reset' ? await account.passwordReset('resend', { id: challenge.id }) :
+          await account.resendCode(challenge.id);
       } finally {
         progress.textContent = '';
         busy = false;
         updateVerificationControls();
       }
       if (result.ok) {
-        showVerification(result);
-        EP.ui.toast('A new verification code was sent');
+        showVerification(purpose === 'reset' ? { verification: result.reset } : result);
+        if (purpose !== 'reset') EP.ui.toast('A new verification code was sent');
         return;
       }
       if ('verification' in result) setChallenge(result.verification);
+      if ('reset' in result) setChallenge(result.reset);
       showError(verificationError, result.error);
       updateVerificationControls();
     });
@@ -261,9 +298,10 @@
       if (challenge) {
         busy = true;
         updateVerificationControls();
-        var result = await account.cancelVerification(challenge.id);
+        var result = purpose === 'reset' ? await account.passwordReset('cancel', { id: challenge.id }) :
+          await account.cancelVerification(challenge.id);
         busy = false;
-        if (!result.ok && !('verification' in result && !result.verification)) {
+        if (!result.ok && !('verification' in result && !result.verification) && !('reset' in result && !result.reset)) {
           if ('verification' in result) setChallenge(result.verification);
           showError(verificationError, result.error);
           updateVerificationControls();
@@ -273,9 +311,72 @@
       closeVerification();
     });
 
-    root.addEventListener('click', function (event) {
+    root.addEventListener('click', async function (event) {
       var modeButton = event.target.closest('[data-account-mode]');
-      if (modeButton) { showMode(modeButton.getAttribute('data-account-mode')); return; }
+      if (!modeButton || busy) return;
+      var mode = modeButton.dataset.accountMode;
+      if (mode === 'reset') {
+        resetRequestForm.elements.email.value = loginForm.elements.email.value;
+        loginForm.elements.password.value = '';
+      }
+      if (!resetPasswordForm.hidden) {
+        busy = modeButton.disabled = true;
+        var result = await account.passwordReset('cancel', { id: challenge.id });
+        busy = modeButton.disabled = false;
+        if (!result.ok && !('reset' in result && !result.reset)) {
+          showError(resetPasswordForm.querySelector('.account-form__error'), result.error);
+          return;
+        }
+        resetPasswordForm.reset();
+        challenge = null;
+      }
+      showMode(mode);
+      if (mode === 'reset') resetRequestForm.elements.email.focus();
+    });
+
+    resetRequestForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy) return;
+      var error = resetRequestForm.querySelector('.account-form__error');
+      var email = resetRequestForm.elements.email.value;
+      var result = await submitWithProgress(resetRequestForm, error, 'Requesting a reset code…', function () {
+        return account.passwordReset('request', { email: email });
+      });
+      if (result.reset?.verified && result.reset.email === email.trim().toLowerCase()) showNewPassword(result.reset);
+      else if (result.reset?.email === email.trim().toLowerCase()) {
+        showVerification({ verification: result.reset, error: result.error });
+      } else showError(error, result.error);
+    });
+
+    resetPasswordForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy || !challenge) return;
+      var error = resetPasswordForm.querySelector('.account-form__error');
+      var data = new FormData(resetPasswordForm);
+      var result = await submitWithProgress(resetPasswordForm, error, 'Saving your new password…', function () {
+        return account.passwordReset('complete', {
+          id: challenge.id, newPassword: data.get('newPassword'), confirmPassword: data.get('confirmPassword')
+        });
+      });
+      if (!result.ok) {
+        if ('reset' in result && !result.reset) {
+          resetPasswordForm.reset();
+          challenge = null;
+          showMode('reset');
+          error = resetRequestForm.querySelector('.account-form__error');
+          resetRequestForm.elements.email.focus();
+        }
+        showError(error, result.error);
+        return;
+      }
+      loginForm.reset();
+      loginForm.elements.email.value = challenge.email;
+      resetPasswordForm.reset();
+      challenge = null;
+      showMode('login');
+      resetNotice.textContent = 'Your password has been reset. Sign in with your new password.';
+      resetNotice.hidden = false;
+      loginForm.elements.password.focus();
     });
 
     loginForm.addEventListener('submit', async function (event) {
@@ -346,7 +447,10 @@
     showMode('login');
     var user = account.getCurrentUserSync();
     if (user) showProfile(user);
-    if (EP.accountConfig.verification) showVerification({ verification: EP.accountConfig.verification });
+    var reset = EP.accountConfig.passwordReset;
+    if (reset?.verified) showNewPassword(reset);
+    else if (reset) showVerification({ verification: reset });
+    else if (EP.accountConfig.verification) showVerification({ verification: EP.accountConfig.verification });
     if (EP.ui) EP.ui.hydrateIcons(root);
     if (EP.animations) EP.animations.reveal(root);
   }

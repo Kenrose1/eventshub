@@ -12,9 +12,9 @@ class VerificationEmailLimit
     private const MAX_SENDS = 5;
 
     /** Reserve a send before contacting SMTP. Returns the number of seconds to wait, or zero. */
-    public function reserve(string $email): int
+    public function reserve(string $email, string $scope = ''): int
     {
-        $key = hash('sha256', strtolower($email));
+        $key = hash('sha256', $scope . strtolower($email));
         $db = db_connect();
         $db->transException(true)->transBegin();
         try {

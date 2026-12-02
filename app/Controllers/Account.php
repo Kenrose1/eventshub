@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\EmailVerification;
+use App\Libraries\PasswordReset;
 use App\Libraries\ProfilePhoto;
 use App\Models\LoginLimit;
 use App\Models\UserModel;
@@ -32,6 +33,7 @@ class Account extends BaseController
         }
 
         $verification = new EmailVerification();
+        (new PasswordReset())->clear();
         return $this->verificationResponse($verification, $verification->begin($details + [
             'purpose'      => 'signup',
             'signedInId'   => null,
@@ -56,6 +58,7 @@ class Account extends BaseController
         }
         if ($user['email_verified_at'] === null) {
             $verification = new EmailVerification();
+            (new PasswordReset())->clear();
             return $this->verificationResponse($verification, $verification->begin([
                 'purpose'             => 'login',
                 'email'               => $user['email'],
@@ -296,6 +299,69 @@ class Account extends BaseController
         return $this->success($users);
     }
 
+    public function passwordReset(string $action): ResponseInterface
+    {
+        if (session()->get('accountId') !== null) {
+            return $this->error('Sign out before resetting a password.', 409);
+        }
+
+        $reset = new PasswordReset();
+        $id = $this->field('id');
+        $status = 200;
+        $message = null;
+        try {
+            switch ($action) {
+                case 'request':
+                    $email = strtolower(trim($this->field('email')));
+                    if (strlen($email) > 254 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                        throw new DomainException('Enter a valid email address.', 422);
+                    }
+                    (new EmailVerification())->clear();
+                    $reset->request($email);
+                    break;
+                case 'resend':
+                    $reset->resend($id);
+                    break;
+                case 'verify':
+                    $reset->verify($id, trim($this->field('code')));
+                    break;
+                case 'complete':
+                    $password = $this->field('newPassword');
+                    if (! $this->validPassword($password)) {
+                        throw new DomainException('Use a new password between 8 and 128 characters.', 422);
+                    }
+                    if ($password !== $this->field('confirmPassword')) {
+                        throw new DomainException('The passwords do not match.', 422);
+                    }
+                    $reset->complete($id, $password);
+                    (new EmailVerification())->clear();
+                    session()->regenerate(true);
+                    break;
+                case 'cancel':
+                    $reset->cancel($id);
+                    break;
+                default:
+                    return $this->error('Page not found.', 404);
+            }
+        } catch (DomainException $error) {
+            $status = $error->getCode();
+            $message = $error->getMessage();
+        } catch (Throwable) {
+            log_message('error', 'EventsHub password reset could not complete the request.');
+            $status = 503;
+            $message = 'Password reset is temporarily unavailable. Please try again.';
+        }
+
+        $pending = $reset->status();
+        $response = $this->response->noCache()->setStatusCode($status);
+        if ($status === 429 && $pending !== null) {
+            $response->setHeader('Retry-After', (string) $pending['retryAfter']);
+        }
+        return $response->setJSON([
+            'ok' => $status === 200, 'error' => $message, 'reset' => $pending, 'csrf' => csrf_hash(),
+        ]);
+    }
+
     public function logout(): ResponseInterface
     {
         session()->destroy();
@@ -317,6 +383,7 @@ class Account extends BaseController
     private function startSession(int|string $id): void
     {
         (new EmailVerification())->clear();
+        (new PasswordReset())->clear();
         session()->regenerate(true);
         session()->set('accountId', $id);
     }

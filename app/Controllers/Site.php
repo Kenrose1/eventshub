@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\EmailVerification;
+use App\Libraries\PasswordReset;
 use App\Models\CampusAttendance;
 use App\Models\CampusSchedule;
 use App\Models\UserModel;
@@ -281,6 +282,7 @@ class Site extends BaseController
             'afterSignIn' => parse_url(site_url($destination), PHP_URL_PATH),
             'passwordSettings' => $this->request->getGet('section') === 'password',
             'verification' => (new EmailVerification())->status(),
+            'passwordReset' => (new PasswordReset())->status(),
         ]);
     }
 

@@ -56,6 +56,7 @@
     resendCode: function (id) { return submit('resend-code', { id: id }); },
     cancelVerification: function (id) { return submit('cancel-verification', { id: id }); },
     changePassword: function (input) { return submit('password', input); },
+    passwordReset: function (step, input) { return submit('password-reset/' + step, input); },
     signOut: function () { return submit('logout'); }
   };
 })(window);
