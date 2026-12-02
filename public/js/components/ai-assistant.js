@@ -77,9 +77,22 @@
     var unavailable = config.admin ? 'The Campus Admin assistant is not configured.' : EP.account.getCurrentUserSync()
       ? 'AI questions are not set up yet. You can still use Quick answers.'
       : '<a href="' + ui.escapeHtml(EP.urls.account) + '">Sign in to send a message</a>. Quick answers are available now.';
+    var quickButton = '<button type="button" class="ai-quick-toggle" data-action="ai-quick" aria-expanded="false" aria-controls="aiQuickAnswers">' +
+      ui.icon('zap') + (config.admin ? ' Suggested questions' : ' Quick answers') + '</button>';
+    var quickAnswers = '<div id="aiQuickAnswers" class="ai-suggestions ai-quick-answers" hidden>' + topicButtons(topics) + '</div>';
+    var micButton = config.admin ? '<button type="button" class="ai-mic" data-action="ai-mic" aria-pressed="false" aria-describedby="aiVoiceStatus">' +
+      ui.icon('mic') + '<span class="sr-only">Dictate in English</span></button>' : '';
+    var formDetails = config.admin
+      ? '<p id="aiVoiceStatus" class="ai-panel__hint ai-voice-status" role="status"></p>' +
+        '<div class="ai-form__options">' +
+          '<details class="ai-form__option ai-form__privacy"><summary>Privacy details</summary>' +
+            '<p>' + ui.escapeHtml(privacy) + ' When you dictate, your browser may use an online speech service.</p></details>' +
+        '</div><p class="ai-panel__hint" id="aiPrivacy">Leave out personal information.</p>'
+      : '<p class="ai-panel__hint" id="aiPrivacy" title="' + ui.escapeHtml(privacy) + '">' +
+        ui.escapeHtml(privacy) + ' Leave out personal information.</p>';
     return '' +
       '<div class="ai-dock" id="aiDock">' +
-        '<dialog class="ai-panel" id="aiPanel" aria-labelledby="aiTitle">' +
+        '<dialog class="ai-panel' + (config.admin ? ' ai-panel--admin' : '') + '" id="aiPanel" aria-labelledby="aiTitle">' +
           '<header class="ai-panel__head"><div class="ai-panel__identity">' +
             '<span class="ai-panel__mark" aria-hidden="true">' + ui.icon('sparkles') + '</span>' +
             '<div><h2 id="aiTitle" class="ai-panel__title">EventsHub Assistant</h2>' +
@@ -90,30 +103,23 @@
             '<div class="ai-welcome"><h3>How can I help?</h3>' +
                '<p>' + (config.admin ? 'Ask about Campus Admin records in English or Cebuano.' :
                  event ? 'Ask about this event’s tasks, deadlines, or what to plan next.' : 'Ask about EventsHub or get help planning a campus event.') + '</p>' +
-              '<div class="ai-suggestions">' + topicButtons(starters) + '</div></div>' +
+               (config.admin ? '' : '<div class="ai-suggestions">' + topicButtons(starters) + '</div>') + '</div>' +
+            (config.admin ? '<div class="ai-chat__suggestions">' + quickButton + quickAnswers + '</div>' : '') +
             '<div id="aiResponse" class="ai-messages" role="log" aria-label="Conversation"></div>' +
             '<div class="ai-status ai-message ai-message--assistant" role="status" hidden></div>' +
-            '<div id="aiQuickAnswers" class="ai-suggestions ai-quick-answers" hidden>' + topicButtons(topics) + '</div></div>' +
+            (config.admin ? '' : quickAnswers) + '</div>' +
           '</div>' +
           '<footer class="ai-panel__foot">' +
-            '<div class="ai-actions"><button type="button" class="ai-quick-toggle" data-action="ai-quick" aria-expanded="false" aria-controls="aiQuickAnswers">' +
-               ui.icon('zap') + (config.admin ? ' Suggested questions' : ' Quick answers') + '</button>' +
-               (config.admin ? '' : planButton()) + '</div>' +
+            (config.admin ? '' : '<div class="ai-actions">' + quickButton + planButton() + '</div>') +
             (config.enabled
               ? '<form class="ai-form" method="post"><div class="ai-form__row">' +
                   '<label class="sr-only" for="aiQuestion">Message EventsHub</label>' +
                   '<textarea id="aiQuestion" name="question" rows="2" maxlength="' + config.maxQuestionLength +
-                    '" required aria-describedby="aiPrivacy" placeholder="Message EventsHub…"></textarea>' +
-                  '<button class="btn btn--primary ai-send" type="submit" aria-label="Send message">' +
+                     '" required aria-describedby="aiPrivacy" placeholder="Message EventsHub…"></textarea>' +
+                   micButton +
+                   '<button class="btn btn--primary ai-send" type="submit" aria-label="Send message">' +
                     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>' +
-                 '</div>' + (config.admin
-                   ? '<div class="ai-actions"><button type="button" class="ai-quick-toggle" data-action="ai-mic" aria-pressed="false" aria-describedby="aiVoiceStatus">' +
-                     ui.icon('mic') + '<span>Dictate</span></button><label class="ai-voice-language">Microphone language ' +
-                     '<select><option value="">Browser default</option><option value="en-PH">English</option>' +
-                     '<option value="ceb-PH">Cebuano</option></select></label></div>' +
-                     '<p id="aiVoiceStatus" class="ai-panel__hint" role="status"></p>' : '') +
-                 '<p class="ai-panel__hint" id="aiPrivacy" title="' + ui.escapeHtml(privacy) + '">' +
-                  ui.escapeHtml(privacy) + ' Leave out personal information.</p></form>'
+                 '</div>' + formDetails + '</form>'
               : '<p class="ai-panel__hint">' + unavailable + '</p>') +
           '</footer>' +
         '</dialog>' +
@@ -236,23 +242,20 @@
     var spokenReplies = new WeakMap();
     var playback = null;
     var mic = panel.querySelector('[data-action="ai-mic"]');
-    var micLanguage = panel.querySelector('.ai-voice-language select');
     var voiceStatus = panel.querySelector('#aiVoiceStatus');
     var Recognition = global.SpeechRecognition || global.webkitSpeechRecognition;
+    var canDictate = typeof Recognition === 'function' && global.isSecureContext;
     var recognition = null;
     if (mic) {
-      mic.disabled = typeof Recognition !== 'function' || !global.isSecureContext;
-      micLanguage.disabled = mic.disabled;
-      voiceStatus.textContent = mic.disabled ? 'Dictation is unavailable here. You can type in English or Cebuano.'
-        : 'Review your transcript before sending. Your browser may use an online speech service.';
+      mic.disabled = !canDictate;
+      if (mic.disabled) voiceStatus.textContent = 'Dictation is unavailable here. You can still type.';
     }
     if (admin && canSpeak) speech.getVoices?.();
 
     function finishDictation() {
       recognition = null;
       mic.setAttribute('aria-pressed', 'false');
-      mic.querySelector('span').textContent = 'Dictate';
-      micLanguage.disabled = false;
+      mic.querySelector('span').textContent = 'Dictate in English';
     }
 
     function cancelDictation() {
@@ -271,7 +274,7 @@
       stopPlayback();
       var active = new Recognition();
       recognition = active;
-      if (micLanguage.value) active.lang = micLanguage.value;
+      active.lang = 'en-PH';
       active.interimResults = false;
       var heard = false;
       active.onresult = function (event) {
@@ -286,7 +289,7 @@
       active.onerror = function (event) {
         if (recognition !== active) return;
         finishDictation();
-        voiceStatus.textContent = event.error === 'language-not-supported' ? 'This browser could not dictate in that language. You can type it instead.'
+        voiceStatus.textContent = event.error === 'language-not-supported' ? 'English dictation is unavailable in this browser. You can still type.'
           : event.error === 'not-allowed' ? 'Microphone access was denied. You can type your question.'
           : 'Could not transcribe speech. Try again or type your question.';
       };
@@ -299,7 +302,6 @@
         active.start();
         mic.setAttribute('aria-pressed', 'true');
         mic.querySelector('span').textContent = 'Stop dictation';
-        micLanguage.disabled = true;
         voiceStatus.textContent = 'Listening…';
       } catch (error) {
         finishDictation();
@@ -308,10 +310,10 @@
     }
 
     function voiceFor(language) {
+      if (language !== 'en-PH') return null;
       var voices = speech.getVoices?.() ?? [];
-      var base = language.split('-')[0].toLowerCase();
-      return voices.find(function (voice) { return voice.lang.toLowerCase() === language.toLowerCase(); })
-        || voices.find(function (voice) { return voice.lang.toLowerCase().split('-')[0] === base; });
+      return voices.find(function (voice) { return voice.lang.toLowerCase() === 'en-ph'; })
+        || voices.find(function (voice) { return voice.lang.toLowerCase().split('-')[0] === 'en'; });
     }
 
     if (form && !event) {
@@ -487,6 +489,7 @@
         var currentChat = history;
         startMessage(text);
         question.value = '';
+        if (mic && canDictate) voiceStatus.textContent = '';
         question.focus({ preventScroll: true });
         status.innerHTML = '<span class="ai-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="sr-only">Assistant is typing</span>';
         setPending(true);
@@ -522,7 +525,7 @@
           }
         } finally {
           if (history === currentChat) setPending(false);
-          if (mic && !micLanguage.disabled) mic.disabled = false;
+          if (mic && canDictate) mic.disabled = false;
         }
       });
     }

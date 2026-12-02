@@ -568,8 +568,6 @@
 }
 .ai-panel__foot { display: grid; gap: 7px; border-top: 1px solid var(--border); }
 .ai-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.ai-voice-language { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; }
-.ai-voice-language select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px; }
 .ai-quick-toggle { justify-self: start; border-color: transparent; background: transparent; min-height: 30px; padding: 3px 6px; }
 .ai-quick-toggle:disabled { opacity: .55; cursor: default; }
 .ai-form__row { display: flex; align-items: flex-end; gap: 8px; }
@@ -581,6 +579,24 @@
 .ai-panel__hint { margin: 0; font-size: .68rem; color: var(--text-muted); }
 .ai-form .ai-panel__hint { margin-top: 6px; }
 .ai-panel__hint a { text-decoration: underline; }
+.ai-panel--admin .ai-panel__foot { background: var(--surface-solid); padding-top: 14px; }
+.ai-panel--admin .ai-form__row { align-items: center; }
+.ai-panel--admin .ai-form textarea { background: var(--surface-solid); padding: 10px 12px; }
+.ai-chat__suggestions { margin-bottom: 12px; }
+.ai-mic {
+  display: grid; place-items: center; flex: none; width: 42px; height: 42px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  background: var(--surface-solid); color: var(--text); cursor: pointer;
+}
+.ai-mic svg { width: 18px; height: 18px; }
+.ai-mic:hover:not(:disabled), .ai-mic[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.ai-mic:disabled { opacity: .55; cursor: default; }
+.ai-form .ai-voice-status:empty { margin: 0; }
+.ai-form__options { display: flex; flex-wrap: wrap; align-items: start; gap: 0 14px; margin-top: 8px; }
+.ai-form__option { font-size: .75rem; color: var(--text-muted); }
+.ai-form__option[open] { flex-basis: 100%; }
+.ai-form__option summary { cursor: pointer; padding: 3px 0; }
+.ai-form__option p { margin: 4px 0 0; line-height: 1.4; }
 @media (max-width: 760px) {
   .ai-panel {
     position: fixed; inset: var(--ai-viewport-top, 0px) 0 auto; width: 100%; max-width: none;
@@ -589,6 +605,7 @@
   .ai-panel__head { padding-top: max(12px, env(safe-area-inset-top)); }
   .ai-panel__foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .ai-quick-toggle, .ai-suggestion { min-height: 40px; }
+  .ai-mic, .ai-panel--admin .ai-send { width: 44px; min-height: 44px; }
 }
 
 /* ============================================================
